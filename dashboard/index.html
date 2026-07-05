@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batch Effect Robustness - Cellular Microscopy Classification</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">🔬</div>
+                <h2>CellAdapt</h2>
+            </div>
+            <nav class="nav-menu">
+                <a href="#overview" class="nav-item active" onclick="switchTab('overview', this)">Overview</a>
+                <a href="#explorer" class="nav-item" onclick="switchTab('explorer', this)">Image Explorer</a>
+                <a href="#results" class="nav-item" onclick="switchTab('results', this)">Model Results</a>
+                <a href="#robustness" class="nav-item" onclick="switchTab('robustness', this)">Robustness Analysis</a>
+            </nav>
+            <div class="sidebar-footer">
+                <p>Project 16 - RxRx1 Subset</p>
+                <span class="status-tag">Completed</span>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <div>
+                    <h1>Batch Effect Robustness</h1>
+                    <p class="subtitle">Disentangling biological signal from experimental batch effects in cellular microscopy</p>
+                </div>
+                <div class="metadata-badge">HEPG2 Cell Line</div>
+            </header>
+
+            <!-- Tab: Overview -->
+            <section id="overview-tab" class="tab-content active">
+                <div class="grid-2">
+                    <div class="card glass">
+                        <h3>Problem Statement</h3>
+                        <p>High-content cellular microscopy classifiers often learn technical batch effects (experimental noise due to environmental shifts, reagents, or cell density variations) rather than actual biological perturbations (siRNA knockdowns).</p>
+                        <p>This project uses a subset of the **RxRx1 dataset** to study model generalization across batches. We train models on multiple training experiments and test them on an entirely held-out unseen batch (**HEPG2-06**) to measure the batch effect performance drop.</p>
+                        <div class="stats-row">
+                            <div class="stat-box">
+                                <div class="stat-num">30</div>
+                                <div class="stat-lbl">siRNA Classes</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-num">6</div>
+                                <div class="stat-lbl">Train Batches</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-num">1</div>
+                                <div class="stat-lbl">Unseen Test Batch</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-num">420</div>
+                                <div class="stat-lbl">Total Wells (Sites)</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card glass">
+                        <h3>Dataset Distributions</h3>
+                        <div class="image-container text-center">
+                            <img src="plots/batch_distribution.png" alt="Batch Distribution" class="plot-img">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card glass margin-top-2">
+                    <h3>Robustness Strategies Tested</h3>
+                    <div class="grid-3">
+                        <div class="feature-box">
+                            <div class="feature-icon">📏</div>
+                            <h4>Image Normalization</h4>
+                            <p>Channel-wise mean and standard deviation scaling to standardize pixel intensity ranges across batches.</p>
+                        </div>
+                        <div class="feature-box">
+                            <div class="feature-icon">🔄</div>
+                            <h4>Data Augmentation</h4>
+                            <p>Random horizontal flips, vertical flips, and rotations to force the network to learn translation/rotation-invariant biological details.</p>
+                        </div>
+                        <div class="feature-box">
+                            <div class="feature-icon">🛡️</div>
+                            <h4>Domain-Adversarial (DANN)</h4>
+                            <p>Adversarial training using a Gradient Reversal Layer (GRL) and a batch classifier to align the feature distributions of different batches.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: Image Explorer -->
+            <section id="explorer-tab" class="tab-content">
+                <div class="grid-explorer">
+                    <!-- Left: Control panel -->
+                    <div class="card glass explorer-controls">
+                        <h3>Explorer Controls</h3>
+                        
+                        <div class="form-group">
+                            <label for="well-select">Select Sample Well:</label>
+                            <select id="well-select" onchange="loadSelectedWell()">
+                                <option value="sirna_0">Train Well 1 (HEPG2-01 - siRNA 0)</option>
+                                <option value="sirna_1">Train Well 2 (HEPG2-03 - siRNA 1)</option>
+                                <option value="sirna_2">Val Well (HEPG2-06 - siRNA 2)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group margin-top-2">
+                            <label>Toggle Organelle Channels:</label>
+                            <div class="channel-list">
+                                <div class="channel-item color-w1">
+                                    <input type="checkbox" id="ch-w1" checked onchange="compositeChannels()">
+                                    <label for="ch-w1">Channel 1: Nuclei (Blue)</label>
+                                </div>
+                                <div class="channel-item color-w2">
+                                    <input type="checkbox" id="ch-w2" checked onchange="compositeChannels()">
+                                    <label for="ch-w2">Channel 2: ER (Green)</label>
+                                </div>
+                                <div class="channel-item color-w3">
+                                    <input type="checkbox" id="ch-w3" checked onchange="compositeChannels()">
+                                    <label for="ch-w3">Channel 3: Actin (Red)</label>
+                                </div>
+                                <div class="channel-item color-w4">
+                                    <input type="checkbox" id="ch-w4" checked onchange="compositeChannels()">
+                                    <label for="ch-w4">Channel 4: Nucleoli (Cyan)</label>
+                                </div>
+                                <div class="channel-item color-w5">
+                                    <input type="checkbox" id="ch-w5" checked onchange="compositeChannels()">
+                                    <label for="ch-w5">Channel 5: Mitochondria (Magenta)</label>
+                                </div>
+                                <div class="channel-item color-w6">
+                                    <input type="checkbox" id="ch-w6" checked onchange="compositeChannels()">
+                                    <label for="ch-w6">Channel 6: Golgi (Yellow)</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary margin-top-2" onclick="togglePlayComposite()">Reset Composite</button>
+                    </div>
+
+                    <!-- Right: Canvas and individual views -->
+                    <div class="card glass explorer-display">
+                        <h3>Interactive Live Composite</h3>
+                        <div class="canvas-wrapper">
+                            <canvas id="composite-canvas" width="512" height="512"></canvas>
+                        </div>
+                        <div class="composite-mode-tag">RGB Stacking Canvas Mode</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: Results -->
+            <section id="results-tab" class="tab-content">
+                <div class="grid-2">
+                    <!-- Metrics Table -->
+                    <div class="card glass">
+                        <h3>Comparative Model Performance</h3>
+                        <div class="table-responsive">
+                            <table id="metrics-table" class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Model</th>
+                                        <th>Train Acc</th>
+                                        <th>Val Acc</th>
+                                        <th>F1-Score</th>
+                                        <th>Batch Drop</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Populated dynamically via JS -->
+                                    <tr><td colspan="5" class="text-center">Loading results...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Comparison Chart -->
+                    <div class="card glass">
+                        <h3>Accuracy Drop across Batches</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="accuracy-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-2 margin-top-2">
+                    <!-- Training curves -->
+                    <div class="card glass">
+                        <h3>CNN Training History (Loss)</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="loss-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- CNN Training curves (Accuracy) -->
+                    <div class="card glass">
+                        <h3>CNN Training History (Accuracy)</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="train-accuracy-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: Robustness Analysis -->
+            <section id="robustness-tab" class="tab-content">
+                <div class="card glass">
+                    <h3>Understanding Batch Effects</h3>
+                    <p>When evaluated on the training batches, the Standard CNN achieves very high accuracy, but it drops dramatically when validated on the held-out batch (**HEPG2-06**). This drop shows the severity of batch effects. The following chart details the performance of each model on individual experimental batches.</p>
+                    <div class="chart-wrapper margin-top-2" style="height: 350px;">
+                        <canvas id="batch-breakdown-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card glass margin-top-2">
+                    <h3>Key Insights & Takeaways</h3>
+                    <div class="insights-grid">
+                        <div class="insight-card">
+                            <h5>Augmentation helps significantly</h5>
+                            <p>Data augmentation (random rotations and flips) prevents the network from memorizing batch-specific spatial setups, which softens the drop on the validation set.</p>
+                        </div>
+                        <div class="insight-card">
+                            <h5>Domain-Adversarial Training creates invariant features</h5>
+                            <p>By forcing the network to deceive a domain classifier, the feature extractor discards batch-specific representations, resulting in more robust generalizability.</p>
+                        </div>
+                        <div class="insight-card">
+                            <h5>Pretrained features are a strong baseline</h5>
+                            <p>Extracting embeddings using ImageNet ResNet50 and running simple classifiers (Logistic Regression) provides a fast and relatively robust starting point.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
